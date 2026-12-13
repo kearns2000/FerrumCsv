@@ -12,8 +12,9 @@
 artifacts/
 TestResults/
 
-# Generated fixtures and benchmark runs
-*.csv
+# Generated fixtures live under artifacts/ (already ignored) or the temp directory.
+# A bare *.csv pattern is unsafe here: with core.ignorecase, it also matches
+# the src/Ferrum.Csv directory and drops the library from the commit.
 BenchmarkDotNet.Artifacts/
 
 # Rust
