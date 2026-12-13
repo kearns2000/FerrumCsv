@@ -1,0 +1,29 @@
+[package]
+name = "ferrum_csv"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.92"
+license = "MIT"
+description = "Streaming filtered CSV scans shared by the Ferrum.Csv CLI and C ABI"
+publish = false
+
+[lib]
+name = "ferrum_csv"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "ferrum-csv"
+path = "src/bin/ferrum-csv.rs"
+
+[dependencies]
+memchr = "=2.8.4"
+memmap2 = "=0.9.8"
+
+[profile.release]
+panic = "unwind"
+lto = "thin"
+codegen-units = 1
+opt-level = 3
+
+[profile.dev]
+panic = "unwind"

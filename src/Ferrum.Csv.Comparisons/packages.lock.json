@@ -1,0 +1,37 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net11.0": {
+      "CsvHelper": {
+        "type": "Direct",
+        "requested": "[33.1.0, )",
+        "resolved": "33.1.0",
+        "contentHash": "kqfTOZGrn7NarNeXgjh86JcpTHUoeQDMB8t9NVa/ZtlSYiV1rxfRnQ49WaJsob4AiGrbK0XDzpyKkBwai4F8eg=="
+      },
+      "FourLambda.Csv": {
+        "type": "Direct",
+        "requested": "[1.1.0, )",
+        "resolved": "1.1.0",
+        "contentHash": "Slwo5746kUezuEsrFJBVoIZrukVxSzL+xhu63xDRJySz3d5zqejtB0a60LCr7lznqBeAJ2kogHtoBGLcKEfWSw=="
+      },
+      "NReco.Csv": {
+        "type": "Direct",
+        "requested": "[1.0.3, )",
+        "resolved": "1.0.3",
+        "contentHash": "o9dxh7ONUTCM7GMelQEKRrH/1/BtdLUf+eME50+YKQzrFQf0xaJe4c6ljPs2PuraqFifFFXVuI+6rRaNwqM1dQ=="
+      },
+      "Sep": {
+        "type": "Direct",
+        "requested": "[0.19.0, )",
+        "resolved": "0.19.0",
+        "contentHash": "QxjVMrXvkX+GTqQ9YUHinl55D6j+mEjqweRpSUIHd3ArL5mXBA5dAc8C8F8X45SUjtFb9nQUMKbP+HMG4Ew0Lg=="
+      },
+      "Sylvan.Data.Csv": {
+        "type": "Direct",
+        "requested": "[1.4.4, )",
+        "resolved": "1.4.4",
+        "contentHash": "1xZkDQ29uW2Y37NMN2nNkD59pFv8icaiu1WGmbE98m9n6jNL3IO3aM3rK4Uf6RgI+BFKbf7S5DdZA6nu5g9COw=="
+      }
+    }
+  }
+}

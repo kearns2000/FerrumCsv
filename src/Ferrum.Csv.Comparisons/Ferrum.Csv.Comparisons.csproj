@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Ferrum.Csv.Comparisons</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <Description>Fixture writer and managed CSV reader adapters. Not part of the shipping package.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CsvHelper" />
+    <PackageReference Include="FourLambda.Csv" />
+    <PackageReference Include="NReco.Csv" />
+    <PackageReference Include="Sep" />
+    <PackageReference Include="Sylvan.Data.Csv" />
+  </ItemGroup>
+</Project>

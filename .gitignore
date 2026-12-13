@@ -1,0 +1,27 @@
+# Local toolchain and package caches. The .NET 11 SDK is installed here
+# so the repo does not depend on a machine-wide SDK.
+.dotnet
+.dotnet/
+.nuget/
+
+# Build output (.NET). Avoid a bare "bin/" — it also matches Rust src/bin/.
+**/bin/
+**/obj/
+!**/src/bin/
+!**/src/bin/**
+artifacts/
+TestResults/
+
+# Generated fixtures and benchmark runs
+*.csv
+BenchmarkDotNet.Artifacts/
+
+# Rust
+native/ferrum_csv/target/
+
+# IDE
+.vs/
+.idea/
+*.user
+*.suo
+.DS_Store

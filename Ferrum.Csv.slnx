@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/Ferrum.Csv.Benchmarks/Ferrum.Csv.Benchmarks.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/Ferrum.Csv.Sample/Ferrum.Csv.Sample.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Ferrum.Csv.Comparisons/Ferrum.Csv.Comparisons.csproj" />
+    <Project Path="src/Ferrum.Csv/Ferrum.Csv.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Ferrum.Csv.Tests/Ferrum.Csv.Tests.csproj" />
+  </Folder>
+</Solution>
