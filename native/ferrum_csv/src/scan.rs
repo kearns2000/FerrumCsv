@@ -21,6 +21,7 @@ pub const ERROR_MALFORMED: i32 = 10;
 pub const ERROR_IO: i32 = 11;
 pub const ERROR_CALLBACK: i32 = 12;
 pub const ERROR_BAD_UTF8: i32 = 13;
+pub const ERROR_PANIC: i32 = 101;
 
 const CELL_BYTES: u64 = 32;
 const MAX_COLUMNS: usize = 16_384;
@@ -157,6 +158,9 @@ struct BatchBuf {
     source_rows: Vec<u32>,
     cells: Vec<FerrumCell>,
     utf8: Vec<u8>,
+    /// Bytes in `utf8[0..intern_end]` are the intern pool. They stay for the scan.
+    /// Text after that belongs to the current batch and is dropped in `clear_rows`.
+    intern_end: usize,
     intern: HashMap<u64, (u32, u32, u32)>,
     next_intern: u32,
     column_count: usize,
@@ -170,6 +174,7 @@ impl BatchBuf {
             source_rows: Vec::with_capacity(rows),
             cells: Vec::with_capacity(rows.saturating_mul(column_count)),
             utf8: Vec::with_capacity(64 * 1024),
+            intern_end: 0,
             intern: HashMap::with_capacity(8),
             next_intern: 0,
             column_count,
@@ -189,6 +194,35 @@ impl BatchBuf {
         self.source_rows.clear();
         self.cells.clear();
         self.bytes = 0;
+        self.utf8.truncate(self.intern_end);
+    }
+
+    /// Copy a new interned value into the stable prefix. Cells already staged in this
+    /// batch keep pointing at their bytes when the prefix grows underneath them.
+    fn remember_intern(&mut self, bytes: &[u8]) -> (u32, u32) {
+        let insert_at = self.intern_end;
+        let extra = bytes.len();
+        if extra == 0 {
+            return (insert_at as u32, 0);
+        }
+        if self.utf8.len() != insert_at {
+            let tail = self.utf8.len() - insert_at;
+            self.utf8.resize(self.utf8.len() + extra, 0);
+            self.utf8
+                .copy_within(insert_at..insert_at + tail, insert_at + extra);
+            let added = extra as u32;
+            let pivot = insert_at as u32;
+            for cell in &mut self.cells {
+                if cell.ty == CELL_STRING && cell.str_offset >= pivot {
+                    cell.str_offset = cell.str_offset.saturating_add(added);
+                }
+            }
+        } else {
+            self.utf8.resize(self.utf8.len() + extra, 0);
+        }
+        self.utf8[insert_at..insert_at + extra].copy_from_slice(bytes);
+        self.intern_end += extra;
+        (insert_at as u32, extra as u32)
     }
 
     fn view(&self) -> PreparedBatch<'_> {
@@ -468,7 +502,7 @@ fn filter_accepts(
         return Ok(value >= options.filter_min);
     }
     if let Some(value) = parse_f64(bytes) {
-        return Ok(value >= options.filter_min as f64);
+        return Ok(f64_ge_i64(value, options.filter_min));
     }
     if std::str::from_utf8(bytes).is_err() {
         return Err(ScanError::at(
@@ -559,7 +593,7 @@ fn stage_text(batch: &mut BatchBuf, bytes: &[u8]) -> Result<(u32, u32, Option<u3
             return Ok((offset, len, Some(id)));
         }
         if batch.intern.len() < INTERN_LIMIT {
-            let (offset, len) = append_text(batch, bytes)?;
+            let (offset, len) = batch.remember_intern(bytes);
             let id = batch.next_intern;
             batch.next_intern = batch.next_intern.saturating_add(1);
             batch.intern.insert(key, (offset, len, id));
@@ -887,8 +921,9 @@ fn skip_rest(data: &[u8], mut index: usize, quote: u8) -> Result<(usize, u32), (
                 index += 1;
                 continue;
             }
-            if byte == b'\n' {
-                lines = lines.saturating_add(1);
+            if byte == b'\n' || byte == b'\r' {
+                index = advance_line(data, index, &mut lines);
+                continue;
             }
             index += 1;
             continue;
@@ -1048,7 +1083,7 @@ fn read_quoted_field(
                 } else {
                     scratch.extend_from_slice(&data[copy_from..index]);
                 }
-                scratch.push(b'"');
+                scratch.push(quote);
                 index += 2;
                 copy_from = index;
                 continue;
@@ -1101,11 +1136,20 @@ fn read_quoted_field(
                 column as u32 + 1,
             ));
         }
-        if data[index] == b'\n' {
-            line = line.saturating_add(1);
+        if data[index] == b'\n' || data[index] == b'\r' {
+            index = advance_line(data, index, &mut line);
+            continue;
         }
         index += 1;
     }
+}
+
+fn advance_line(data: &[u8], index: usize, line: &mut u32) -> usize {
+    *line = line.saturating_add(1);
+    if data[index] == b'\r' && index + 1 < data.len() && data[index + 1] == b'\n' {
+        return index + 2;
+    }
+    index + 1
 }
 
 fn consume_newline(data: &[u8], index: usize) -> (usize, u32) {
@@ -1264,6 +1308,9 @@ fn parse_f64(bytes: &[u8]) -> Option<f64> {
     {
         return None;
     }
+    if mantissa_has_leading_zero(bytes) {
+        return None;
+    }
     let text = std::str::from_utf8(bytes).ok()?;
     let value: f64 = text.parse().ok()?;
     if value.is_finite() {
@@ -1271,6 +1318,47 @@ fn parse_f64(bytes: &[u8]) -> Option<f64> {
     } else {
         None
     }
+}
+
+/// `00.5` and `01e2` stay text. `0.5` and `0e1` are ordinary zeros.
+fn mantissa_has_leading_zero(bytes: &[u8]) -> bool {
+    let rest = if bytes[0] == b'-' { &bytes[1..] } else { bytes };
+    let significand = rest
+        .split(|byte| *byte == b'e' || *byte == b'E')
+        .next()
+        .unwrap_or(rest);
+    let integer = significand
+        .split(|byte| *byte == b'.')
+        .next()
+        .unwrap_or(significand);
+    integer.len() > 1 && integer.first() == Some(&b'0')
+}
+
+/// `value >= minimum` without rounding `minimum` into an f64.
+fn f64_ge_i64(value: f64, minimum: i64) -> bool {
+    const EXACT_LIMIT: f64 = 9_007_199_254_740_992.0; // 2^53
+    if !value.is_finite() {
+        return false;
+    }
+    if value >= EXACT_LIMIT {
+        if value >= 9_223_372_036_854_775_808.0 {
+            return true;
+        }
+        return (value as i64) >= minimum;
+    }
+    if value <= -EXACT_LIMIT {
+        if value < -9_223_372_036_854_775_808.0 {
+            return false;
+        }
+        return (value as i64) >= minimum;
+    }
+    if minimum > (1i64 << 53) {
+        return false;
+    }
+    if minimum < -(1i64 << 53) {
+        return true;
+    }
+    value >= minimum as f64
 }
 
 fn cancelled(flag: Option<&AtomicBool>) -> bool {
@@ -1306,5 +1394,30 @@ mod tests {
         assert_eq!(parse_i64(b"9223372036854775807"), Some(i64::MAX));
         assert_eq!(parse_i64(b"-9223372036854775808"), Some(i64::MIN));
         assert_eq!(parse_i64(b"9223372036854775808"), None);
+    }
+
+    #[test]
+    fn floats_keep_extra_leading_zeroes_as_text() {
+        assert_eq!(parse_f64(b"0.5"), Some(0.5));
+        assert_eq!(parse_f64(b"-0.5"), Some(-0.5));
+        assert_eq!(parse_f64(b"1.5"), Some(1.5));
+        assert_eq!(parse_f64(b"1e2"), Some(100.0));
+        assert_eq!(parse_f64(b"0e1"), Some(0.0));
+        assert_eq!(parse_f64(b"00.5"), None);
+        assert_eq!(parse_f64(b"-00.5"), None);
+        assert_eq!(parse_f64(b"01e2"), None);
+    }
+
+    #[test]
+    fn float_bound_does_not_round_the_threshold() {
+        let threshold = (1i64 << 53) + 1;
+        assert!(!f64_ge_i64(9_007_199_254_740_992.0, threshold));
+        assert!(f64_ge_i64(9_007_199_254_740_994.0, threshold));
+        assert!(f64_ge_i64(1.5, 1));
+        assert!(!f64_ge_i64(1.5, 2));
+        assert!(f64_ge_i64(-1.5, -2));
+        assert!(!f64_ge_i64(-1.5, -1));
+        assert!(f64_ge_i64(-0.5, -(1i64 << 53) - 1));
+        assert!(!f64_ge_i64(1.5, (1i64 << 53) + 1));
     }
 }

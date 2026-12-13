@@ -223,7 +223,7 @@ public static class Csv
             case StatusError:
                 throw Failure((CsvErrorCode)info.Code, info, error, "The scan failed.");
             case StatusPanic:
-                throw Failure(CsvErrorCode.Panic, info, error, "The native scanner panicked.");
+                throw new CsvException(CsvErrorCode.Panic, info.Row, info.Column, Message(info, error, "The native scanner panicked."));
             case StatusAbiMismatch:
                 throw Failure(CsvErrorCode.AbiMismatch, info, error, "The native library ABI does not match this build.");
             default:
@@ -233,10 +233,15 @@ public static class Csv
 
     private static CsvException Failure(CsvErrorCode code, FerrumErrorInfo info, byte[] error, string fallback)
     {
-        var length = (int)Math.Min(info.MessageLen, (uint)error.Length);
-        var message = length > 0 ? Encoding.UTF8.GetString(error, 0, length) : fallback;
+        var message = Message(info, error, fallback);
         var reported = info.Code == 0 ? code : (CsvErrorCode)info.Code;
         return new CsvException(reported, info.Row, info.Column, message);
+    }
+
+    private static string Message(FerrumErrorInfo info, byte[] error, string fallback)
+    {
+        var length = (int)Math.Min(info.MessageLen, (uint)error.Length);
+        return length > 0 ? Encoding.UTF8.GetString(error, 0, length) : fallback;
     }
 
     private static unsafe void EnsureAbi()

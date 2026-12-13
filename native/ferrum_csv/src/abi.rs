@@ -6,7 +6,7 @@ use std::ptr;
 use std::sync::atomic::AtomicBool;
 
 use crate::scan::{
-    scan_path, ScanError, ScanOptions, ERROR_CALLBACK, ERROR_INVALID_SETTINGS,
+    scan_path, ScanError, ScanOptions, ERROR_CALLBACK, ERROR_INVALID_SETTINGS, ERROR_PANIC,
 };
 
 pub const ABI_VERSION: u32 = 1;
@@ -169,7 +169,7 @@ pub extern "C" fn ferrum_csv_scan(
                 err_buf_len,
                 err_info,
                 &ScanError {
-                    code: STATUS_PANIC,
+                    code: ERROR_PANIC,
                     message: "native scan panicked".to_owned(),
                     row: 0,
                     column: 0,

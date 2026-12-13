@@ -168,6 +168,36 @@ public class NativeScanTests
     }
 
     [Fact]
+    public void Custom_quote_cr_inside_quotes_and_leading_zero_float()
+    {
+        var quoted = Write("apos", "Name\n'it''s'\n");
+        string? text = null;
+        Csv.Scan(quoted, ["Name"], CsvScanOptions.Default with { Quote = '\'' }, CsvScanSettings.Default, batch =>
+        {
+            text = batch[0].GetString(0);
+        });
+        Assert.Equal("it's", text);
+
+        var cr = Write("cr", "A\r\"x\ry\"\rz\r");
+        var rows = new List<(int Line, string Value)>();
+        Csv.Scan(cr, ["A"], batch =>
+        {
+            foreach (var row in batch)
+                rows.Add((row.RowNumber, row.GetString(0)));
+        });
+        Assert.Equal([(2, "x\ry"), (4, "z")], rows);
+
+        var number = Write("zero", "N\n00.5\n0.5\n");
+        var kinds = new List<CsvCellKind>();
+        Csv.Scan(number, ["N"], batch =>
+        {
+            foreach (var row in batch)
+                kinds.Add(row.Kind(0));
+        });
+        Assert.Equal([CsvCellKind.Text, CsvCellKind.Float64], kinds);
+    }
+
+    [Fact]
     public void Repeated_short_text_is_the_same_instance()
     {
         var path = Write("intern", "R,N\nIE,1\nIE,2\n");

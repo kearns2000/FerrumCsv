@@ -204,3 +204,64 @@ fn wide_unquoted_projection_counts() {
     // n % 1000 >= 900 → 100 per 1000.
     assert_eq!(accepted.load(Ordering::Relaxed), 100);
 }
+
+#[test]
+fn custom_quote_unescape_uses_that_quote() {
+    let path = write_temp("apos", b"Name\n'it''s'\n");
+    let (_outcome, rows) = collect(
+        &path,
+        ScanOptions {
+            quote: b'\'',
+            ..options(&["Name"], None, 0)
+        },
+    );
+    assert_eq!(rows[0].texts[0], "it's");
+}
+
+#[test]
+fn bare_cr_inside_quotes_advances_the_next_row() {
+    let path = write_temp("cr", b"A\r\"x\ry\"\rz\r");
+    let (_outcome, rows) = collect(&path, options(&["A"], None, 0));
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].line, 2);
+    assert_eq!(rows[0].texts[0], "x\ry");
+    assert_eq!(rows[1].line, 4);
+    assert_eq!(rows[1].texts[0], "z");
+}
+
+#[test]
+fn leading_zero_float_stays_text_and_large_threshold_stays_exact() {
+    let path = write_temp("zero", b"N\n00.5\n0.5\n");
+    let (_outcome, rows) = collect(&path, options(&["N"], None, 0));
+    assert_eq!(rows[0].kinds[0], CellKind::String);
+    assert_eq!(rows[0].texts[0], "00.5");
+    assert_eq!(rows[1].kinds[0], CellKind::Float64);
+
+    let path = write_temp("big", b"N\n9007199254740992.0\n9007199254740994.0\n");
+    let (_outcome, rows) = collect(&path, options(&["N"], Some("N"), (1i64 << 53) + 1));
+    assert_eq!(rows.len(), 1);
+    assert!((rows[0].floats[0] - 9_007_199_254_740_994.0).abs() < 1.0);
+}
+
+#[test]
+fn batch_text_does_not_keep_earlier_rows() {
+    let path = write_temp("mem", b"R,Id\nIE,abcdefgh\nIE,ijklmnop\nIE,qrstuvwx\n");
+    let mut lengths = Vec::new();
+    let mut ids = Vec::new();
+    scan_path(
+        &path,
+        ScanOptions {
+            max_rows: 1,
+            ..options(&["Id", "R"], None, 0)
+        },
+        |batch| {
+            lengths.push(batch.utf8.len());
+            ids.push(batch.text(batch.cell(0, 0)).unwrap().to_owned());
+            assert_eq!(batch.text(batch.cell(0, 1)).unwrap(), "IE");
+            0
+        },
+    )
+    .unwrap();
+    assert_eq!(ids, ["abcdefgh", "ijklmnop", "qrstuvwx"]);
+    assert!(lengths.iter().all(|len| *len <= 2 + 8), "{lengths:?}");
+}

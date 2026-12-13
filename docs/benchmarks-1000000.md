@@ -2,11 +2,11 @@
 
 Times cover file open through consumption of the policy id, region, and premium, including disposal. Checksums were compared across readers and are not part of the timed section. Fixture generation is excluded. Each launch is a fresh process. Cold is the first scan in that process. Warm is the second. Peak resident memory is `getrusage` `ru_maxrss` (bytes on macOS). Batch limits are 1,024 accepted rows or 1 MiB, except the Ferrum batch-size rows.
 
-Raw samples: `/Users/patrickkearns/FerrumCsv/artifacts/benchmarks/policies-1000000-20261213-095600.jsonl`.
+Raw samples: `/Users/patrickkearns/FerrumCsv/artifacts/benchmarks/policies-1000000-20261213-201153.jsonl`.
 
 ## Environment
 
-- Recorded: 2026-12-13 09:56:00 +00:00
+- Recorded: 2026-12-13 20:11:53 +00:00
 - Fixture: policies-1000000.csv (1,000,000 data rows, 40 columns)
 - Launches: 3
 - OS: Unix 26.7.1 Arm64
@@ -22,19 +22,19 @@ Raw samples: `/Users/patrickkearns/FerrumCsv/artifacts/benchmarks/policies-10000
 
 | Workload | Reader | Cold median us | Warm median us | Warm min..max us | Accepted | Allocated median | Peak RSS median | Input rows/s |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Unfiltered | Ferrum | 453846 | 365607 | 293837..387138 | 1000000 | 40005104 | 380764160 | 2,735,177 |
-| Unfiltered | Sep | 756696 | 441114 | 438854..577445 | 1000000 | 72012560 | 61390848 | 2,266,988 |
-| Unfiltered | Sep.Unquoted | 692837 | 545568 | 439124..592059 | 1000000 | 72012560 | 61227008 | 1,832,952 |
-| Unfiltered | Sylvan.Data.Csv | 1342362 | 416360 | 415408..466475 | 1000000 | 72127056 | 62849024 | 2,401,768 |
-| Filtered | Ferrum | 252654 | 241056 | 239524..249662 | 100000 | 4005144 | 364642304 | 4,148,414 |
-| Filtered | Sep | 714002 | 552722 | 253731..727118 | 100000 | 7212592 | 61865984 | 1,809,228 |
-| Filtered | Sep.Unquoted | 634330 | 586286 | 527037..632344 | 100000 | 7212592 | 61784064 | 1,705,652 |
-| Filtered | Sylvan.Data.Csv | 1119446 | 378187 | 374710..429783 | 100000 | 7326848 | 62849024 | 2,644,195 |
+| Unfiltered | Ferrum | 433490 | 298714 | 287535..372245 | 1000000 | 40005104 | 364642304 | 3,347,684 |
+| Unfiltered | Sep | 757411 | 456086 | 455049..489848 | 1000000 | 72012560 | 61259776 | 2,192,569 |
+| Unfiltered | Sep.Unquoted | 682487 | 487726 | 469738..503216 | 1000000 | 72012560 | 61259776 | 2,050,332 |
+| Unfiltered | Sylvan.Data.Csv | 1369108 | 425144 | 416703..429296 | 1000000 | 72127056 | 62865408 | 2,352,144 |
+| Filtered | Ferrum | 255002 | 250008 | 242684..251400 | 100000 | 4005144 | 363921408 | 3,999,872 |
+| Filtered | Sep | 697515 | 643852 | 605223..674725 | 100000 | 7212592 | 61898752 | 1,553,152 |
+| Filtered | Sep.Unquoted | 610886 | 541248 | 483848..640524 | 100000 | 7212592 | 61734912 | 1,847,582 |
+| Filtered | Sylvan.Data.Csv | 1136317 | 439824 | 382243..445730 | 100000 | 7326848 | 63078400 | 2,273,637 |
 
 ## Every-sample bar
 
 A workload passes when every Ferrum warm sample is strictly faster than every correct competitor warm sample at batch 1024.
 
-Unfiltered: Ferrum warm 293837..387138 us. Every Ferrum warm sample beat every competitor warm sample. Sep fastest warm 438854 us (beat); Sep.Unquoted fastest warm 439124 us (beat); Sylvan.Data.Csv fastest warm 415408 us (beat).
-Filtered: Ferrum warm 239524..249662 us. Every Ferrum warm sample beat every competitor warm sample. Sep fastest warm 253731 us (beat); Sep.Unquoted fastest warm 527037 us (beat); Sylvan.Data.Csv fastest warm 374710 us (beat).
+Unfiltered: Ferrum warm 287535..372245 us. Every Ferrum warm sample beat every competitor warm sample. Sep fastest warm 455049 us (beat); Sep.Unquoted fastest warm 469738 us (beat); Sylvan.Data.Csv fastest warm 416703 us (beat).
+Filtered: Ferrum warm 242684..251400 us. Every Ferrum warm sample beat every competitor warm sample. Sep fastest warm 605223 us (beat); Sep.Unquoted fastest warm 483848 us (beat); Sylvan.Data.Csv fastest warm 382243 us (beat).
 
